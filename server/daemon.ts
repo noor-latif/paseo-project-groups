@@ -2,6 +2,7 @@
 import type { ProviderSubagent } from "../shared/rpc";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import { connect } from "node:net";
 import { pathToFileURL } from "node:url";
 
 const TIMEOUT_MS = 10_000;
@@ -51,8 +52,30 @@ export interface LocalDaemon {
   markWorkspaceUnread(workspaceId: string): Promise<void>;
 }
 
-/** Resolve the host's internal client at runtime to match the running Paseo version. */
-async function createLocalDaemon(): Promise<LocalDaemon> {
+type SocketConfig = { headers?: Record<string, string>; protocols?: string[] };
+
+/** The Paseo host modules that the plugin loads at runtime. */
+export interface HostModules {
+  DaemonClient: new (config: {
+    url: string;
+    clientId: string;
+    clientType: "cli";
+    localCredential?: () => string | undefined;
+    connectTimeoutMs: number;
+    reconnect: { enabled: boolean };
+    webSocketFactory: (target: string, config?: SocketConfig) => unknown;
+  }) => LocalDaemon;
+  control: {
+    resolvePaseoHome(env: NodeJS.ProcessEnv): string;
+    readDaemonInstance(home: string): Promise<{ listen?: string | null; ownerEndpoint?: string | null } | null>;
+    /** Removed in Paseo 0.22, whose daemons no longer accept the local credential. */
+    readLocalCredentialForTarget?(home: string, listen: string): string | null | undefined;
+  };
+  WebSocket: new (target: string, protocols: string[] | undefined, options: Record<string, unknown>) => unknown;
+}
+
+/** Resolve the host's internal modules at runtime to match the running Paseo version. */
+async function loadHostModules(): Promise<HostModules> {
   const entry = process.argv[1];
   if (!entry) throw new Error("Paseo host modules are unavailable");
   const require = createRequire(entry);
@@ -62,22 +85,42 @@ async function createLocalDaemon(): Promise<LocalDaemon> {
     load("@getpaseo/server/daemon-control"),
     load("ws"),
   ]);
+  return { DaemonClient: client.DaemonClient, control, WebSocket: ws.default ?? ws.WebSocket };
+}
+
+export async function createLocalDaemon(load: () => Promise<HostModules> = loadHostModules): Promise<LocalDaemon> {
+  const { DaemonClient, control, WebSocket } = await load();
   const home = process.env.PASEO_HOME || control.resolvePaseoHome(process.env);
-  const listen = (await control.readDaemonInstance(home))?.listen?.trim();
+  const instance = await control.readDaemonInstance(home);
+  const client = {
+    clientId: `cid_project_groups_${randomUUID()}`,
+    clientType: "cli" as const,
+    connectTimeoutMs: TIMEOUT_MS,
+    reconnect: { enabled: false },
+  };
+  // Paseo 0.22+ admits its own user without a password only on this private socket or pipe.
+  // Its TCP listener asks for the password even on localhost.
+  const owner = instance?.ownerEndpoint?.trim();
+  if (owner) {
+    return new DaemonClient({
+      ...client,
+      url: "ws://localhost/ws",
+      webSocketFactory: (target: string, config?: SocketConfig) =>
+        new WebSocket(target, config?.protocols, { headers: config?.headers, createConnection: () => connect(owner) }),
+    });
+  }
+  // Older daemons publish only the listener and accept the local credential file.
+  const listen = instance?.listen?.trim();
   if (!listen) throw new Error("Paseo daemon address is unavailable");
   const socketPath = listen.startsWith("unix://") || listen.startsWith("/")
     ? listen.replace(/^unix:\/\//, "")
     : undefined;
   const url = socketPath ? `ws+unix://${socketPath}:/ws` : `ws://${listen}/ws`;
-  const WebSocket = ws.default ?? ws.WebSocket;
-  return new client.DaemonClient({
+  return new DaemonClient({
+    ...client,
     url,
-    clientId: `cid_project_groups_${randomUUID()}`,
-    clientType: "cli",
-    localCredential: () => control.readLocalCredentialForTarget(home, listen) ?? undefined,
-    connectTimeoutMs: TIMEOUT_MS,
-    reconnect: { enabled: false },
-    webSocketFactory: (target: string, config?: { headers?: Record<string, string>; protocols?: string[] }) =>
+    localCredential: () => control.readLocalCredentialForTarget?.(home, listen) ?? undefined,
+    webSocketFactory: (target: string, config?: SocketConfig) =>
       new WebSocket(target, config?.protocols, { headers: config?.headers, ...(socketPath ? { socketPath } : {}) }),
   });
 }
