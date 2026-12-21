@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { createLoader, plain } = require("./helpers/loader.cjs");
+const fs = require("node:fs");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
 
 function fakeClock() {
   let now = 0;
@@ -267,4 +271,64 @@ test("a timed-out or unloaded removal cannot write after its project list resolv
     assert.equal(writes, 0);
     assert.equal(closed, 1);
   }
+});
+
+// Paseo's daemon client, daemon files and `ws` ship inside the Paseo app, not in this repo.
+// These fakes record how the plugin builds its connection from a given `paseo.pid`.
+function hostModules(instance, credential) {
+  const made = {};
+  return {
+    made,
+    load: async () => ({
+      DaemonClient: class { constructor(config) { made.config = config; } },
+      control: {
+        resolvePaseoHome: () => "/home/paseo",
+        readDaemonInstance: async () => instance,
+        readLocalCredentialForTarget: (home, listen) => { made.credentialFor = listen; return credential; },
+      },
+      WebSocket: class { constructor(target, protocols, options) { made.socket = { target, protocols, options }; } },
+    }),
+  };
+}
+
+test("a Paseo 0.22 daemon is reached through its owner socket without a credential (#94)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pg-owner-"));
+  const owner = process.platform === "win32" ? `\\\\.\\pipe\\pg-owner-${process.pid}` : path.join(dir, "owner.sock");
+  const server = net.createServer();
+  const accepted = new Promise((resolve) => server.once("connection", resolve));
+  await new Promise((resolve) => server.listen(owner, resolve));
+  try {
+    const host = hostModules({ listen: "127.0.0.1:6767", ownerEndpoint: owner }, "old-token");
+    await createLoader()("server/daemon.ts").createLocalDaemon(host.load);
+    const { config } = host.made;
+    assert.equal(config.url, "ws://localhost/ws");
+    assert.equal(config.localCredential, undefined);
+    assert.equal(host.made.credentialFor, undefined);
+
+    config.webSocketFactory(config.url, { protocols: ["paseo"], headers: { origin: "plugin" } });
+    const { target, protocols, options } = host.made.socket;
+    assert.equal(target, "ws://localhost/ws");
+    assert.deepEqual(plain(protocols), ["paseo"]);
+    assert.deepEqual(plain(options.headers), { origin: "plugin" });
+    const socket = options.createConnection();
+    (await accepted).destroy();
+    socket.destroy();
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a daemon without an owner socket keeps its listener and local credential", async () => {
+  const host = hostModules({ listen: "127.0.0.1:6767" }, "old-token");
+  await createLoader()("server/daemon.ts").createLocalDaemon(host.load);
+  const { config } = host.made;
+  assert.equal(config.url, "ws://127.0.0.1:6767/ws");
+  assert.equal(config.localCredential(), "old-token");
+  assert.equal(host.made.credentialFor, "127.0.0.1:6767");
+
+  config.webSocketFactory(config.url, { protocols: ["paseo"] });
+  const { options } = host.made.socket;
+  assert.equal(options.createConnection, undefined);
+  assert.equal(options.socketPath, undefined);
 });
