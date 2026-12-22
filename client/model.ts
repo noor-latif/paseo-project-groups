@@ -7,6 +7,17 @@ export type Indicator = WorkspaceIndicator | "waiting";
 /** Paseo's order for a folded project's status: the first one present wins. */
 const URGENCY: readonly Indicator[] = ["needs_input", "failed", "running", "waiting", "attention", "done"];
 
+/** Stands in for the project key of a workspace without a project. Real keys are JSON arrays. */
+export const NO_PROJECT_KEY = "no-project";
+
+/**
+ * The key of the project a workspace belongs to. From Paseo 0.22 on a workspace can have none and
+ * its `project` is null, which the SDK version in this repo does not list.
+ */
+export function projectKeyOf(item: { project: { key: string } | null }): string {
+  return item.project?.key ?? NO_PROJECT_KEY;
+}
+
 /** An agent's status in the workspace terms, as Paseo derives it (`deriveAgentStateBucket`). */
 export function agentIndicator(agent: {
   status: string;

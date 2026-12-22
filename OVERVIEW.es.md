@@ -23,6 +23,7 @@ La segunda captura muestra dónde elegir la vista. Si vuelves a la vista predete
 - Suelta un proyecto sobre el encabezado para añadirlo al final del grupo. Para colocarlo entre dos proyectos, suéltalo en la línea de inserción. Arrastra el encabezado para mover todo el grupo. En pantallas táctiles, mantén pulsado el nombre antes de arrastrarlo.
 - Los proyectos nuevos aparecen en **Sin grupo**. Al borrar un grupo, sus proyectos vuelven allí.
 - Arrastra un espacio de trabajo hacia arriba o hacia abajo para cambiar su orden dentro del proyecto. No puede pasar a otro proyecto. Al arrastrarlo, el orden cambia a **Manual**. Los de **Fijados** siguen el orden en que los fijaste.
+- Los espacios de trabajo sin proyecto (Paseo 0.22 o posterior) aparecen en **Sin proyecto**, después de **Sin grupo**. El encabezado solo se muestra cuando hay alguno.
 - En **⋯ → Anidar en un proyecto**, elige un proyecto del mismo grupo. Se admite un nivel de anidación. Elige **Volver al nivel principal** para sacarlo. Si quitas el proyecto padre, los subproyectos ocupan su lugar.
 - Fija un espacio de trabajo para verlo arriba. El menú **⋯** también permite cambiar el nombre o las etiquetas, marcarlo como leído o no leído, copiar la ruta o la rama y archivarlo.
 - En escritorio y web, al pasar el puntero por un espacio de trabajo aparece un botón Archivar junto a **⋯**. En **Por relación**, el mismo botón en la fila de un agente archiva solo ese agente. Un worktree o algo que sigue en ejecución pide confirmación; lo demás se archiva al momento. En el teléfono se usa el menú **⋯**.

@@ -16,7 +16,15 @@ import { DecorIcon, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, type Look } from "./look";
 import { isDark, LabelChip, labelKey, useLabelCatalog } from "./labels";
-import { compactTimeAgo, compareManual, compareWorkspaceTimes, mostUrgent, type Indicator } from "./model";
+import {
+  compactTimeAgo,
+  compareManual,
+  compareWorkspaceTimes,
+  mostUrgent,
+  NO_PROJECT_KEY,
+  projectKeyOf,
+  type Indicator,
+} from "./model";
 import { usePullRequest, type CheckSummary, type PullRequest } from "./pull-requests";
 import { ProjectIcon } from "./project-icon";
 import { RAIL_CONTENT_INSET } from "./relationship-rail";
@@ -357,7 +365,7 @@ export function GroupHeader({
     decorations.open({ kind: "groups", key: group.id, name: group.name });
   }, [controller, decorations, group.id, group.name]);
   const members = useMemo(() => new Set(statusKeys), [statusKeys]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => members.has(projectKeyOf(item)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
 
@@ -525,7 +533,7 @@ export function UngroupedHeader({
     onToggle();
   }, [controller, onToggle]);
   const members = useMemo(() => new Set(projects), [projects]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => members.has(projectKeyOf(item)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
   return (
@@ -1235,12 +1243,12 @@ export function ProjectBlock({
   const controller = useDrag();
   const project = useProject(reference, (item) => ({ name: item.displayName }));
   const listed = (item: PluginWorkspaceSnapshot) =>
-    item.project.key === reference.key && isListed(item, look);
+    projectKeyOf(item) === reference.key && isListed(item, look);
   const workspaces = useWorkspaces({ where: listed, orderBy: useWorkspaceOrderBy(reference.key) });
   const drag: WorkspaceDrag = { projectKey: reference.key, shown: workspaces.map((item) => item.key) };
   const expandable = hasListedRows(workspaces.length, subProjects.length);
   const rolledUp = (item: PluginWorkspaceSnapshot) =>
-    (item.project.key === reference.key || subProjects.includes(item.project.key)) && isListed(item, look);
+    (projectKeyOf(item) === reference.key || subProjects.includes(projectKeyOf(item))) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? rolledUp : null);
   const holdsActive = useHoldsActive(view, collapsed ? rolledUp : null);
   // A sub-project sits where its parent's workspaces start.
@@ -1391,6 +1399,29 @@ export function SectionHeading({ title, view }: { title: string; view: PluginSid
       <Text accessibilityRole="header" selectable={false} style={styles.mutedHeading}>
         {title}
       </Text>
+    </View>
+  );
+}
+
+/** The workspaces that belong to no project. Mounted only while one is listed. */
+export function NoProjectSection({
+  view,
+  renderWorkspace,
+}: {
+  view: PluginSidebarViewProps;
+  renderWorkspace: (workspace: WorkspaceRef, indent: number, rowIndex?: number, drag?: WorkspaceDrag) => ReactNode;
+}) {
+  const look = useLook();
+  const t = useT();
+  const workspaces = useWorkspaces({
+    where: (item) => projectKeyOf(item) === NO_PROJECT_KEY && isListed(item, look),
+    orderBy: useWorkspaceOrderBy(NO_PROJECT_KEY),
+  });
+  const drag: WorkspaceDrag = { projectKey: NO_PROJECT_KEY, shown: workspaces.map((item) => item.key) };
+  return (
+    <View>
+      <SectionHeading title={t("sidebar.noProject")} view={view} />
+      {workspaces.map((reference, index) => renderWorkspace(reference, 18, index, drag))}
     </View>
   );
 }
