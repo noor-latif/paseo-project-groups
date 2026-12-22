@@ -64,8 +64,10 @@ import {
   moveWorkspace,
   nestProject,
   nextGroupName,
+  NO_PROJECT_KEY,
   placeProject,
   parseProjectKey,
+  projectKeyOf,
   projectSettingsPath,
   removeGroup,
   renameGroup,
@@ -81,6 +83,7 @@ import {
   EmptyGroupRow,
   GroupHeader,
   ProjectBlock,
+  NoProjectSection,
   SectionHeading,
   TextButton,
   UngroupedHeader,
@@ -467,13 +470,13 @@ function GroupsList({ view, hosts }: { view: PluginSidebarViewProps; hosts: Retu
   const hoverStore = useMemo(() => createRelationshipHoverStore(), []);
   const visibleWorkspaces = useWorkspaces({
     where: (item) => (look.showBackground || !item.background) && !item.archivingAt,
-    groupBy: (item) => `${isListed(item, look) ? "l" : "p"}:${item.project.key}`,
+    groupBy: (item) => `${isListed(item, look) ? "l" : "p"}:${projectKeyOf(item)}`,
   });
   // Every workspace with its project, hidden ones included: a drag keeps a hidden workspace's
   // place in the manual order and drops the ones that are gone. One query for the whole list.
   const allWorkspaces = useWorkspaces({
     where: (item) => !item.archivingAt,
-    groupBy: (item) => item.project.key,
+    groupBy: projectKeyOf,
   });
   const workspaceProjectOf = useMemo(
     () => new Map(allWorkspaces.flatMap((group) => group.items.map((item) => [item.key, group.key] as const))),
@@ -793,6 +796,7 @@ function GroupsList({ view, hosts }: { view: PluginSidebarViewProps; hosts: Retu
       if (!workspace) return false;
       if (pinnedKeys.has(workspace)) return true;
       const project = workspaceProjects.get(workspace);
+      if (project === NO_PROJECT_KEY) return true;
       if (!project || collapsed.has(`p:${project}`)) return false;
       const containingProject = parents[project];
       const nestedUnder =
@@ -1515,6 +1519,12 @@ function GroupsList({ view, hosts }: { view: PluginSidebarViewProps; hosts: Retu
                     </Fragment>
                   ))}
 
+                  {listedProjects.has(NO_PROJECT_KEY) ? (
+                    <>
+                      <View style={{ height: look.groupGap }} />
+                      <NoProjectSection view={view} renderWorkspace={renderWorkspace} />
+                    </>
+                  ) : null}
                 </>}
                 <LiveRelationshipRail
                   rails={rails}

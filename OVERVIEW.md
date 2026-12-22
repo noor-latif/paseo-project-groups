@@ -23,6 +23,7 @@ The second screenshot shows where to select the view. Switching back to **Defaul
 - Drop a project on a group heading to put it last, or between projects at the insertion line. Drag a heading to reorder the whole group. On a phone or tablet, press and hold before dragging.
 - New projects start in **Ungrouped**. Deleting a group returns its projects there.
 - Drag a workspace up or down to reorder it within its project. It cannot move to another project. Dragging switches the sort to **Manual**. Rows in **Pinned** keep their pin order.
+- Workspaces without a project (Paseo 0.22 and later) are listed under **No project**, after **Ungrouped**. The heading appears only when there is one.
 - Use **⋯ → Put under project** to nest a project under another in the same group. One level is supported. **Back to top level** undoes the nesting. Removing the parent promotes its sub-projects.
 - Pin a workspace to keep it at the top. Its **⋯** menu also lets you rename it, change labels, mark it read or unread, copy a path or branch, and archive it.
 - On desktop and web, hovering a workspace row shows an Archive button beside **⋯**. In **By relation**, the same button on an agent row archives only that agent. A worktree, or anything still running, asks first; the rest is archived at once. Phones keep the **⋯** menu.

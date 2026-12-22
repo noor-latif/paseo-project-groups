@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "./i18n";
 import { labelColors, labelKey, useLabelCatalog } from "./labels";
-import { groupOfProject, type Parents } from "./model";
+import { groupOfProject, projectKeyOf, type Parents } from "./model";
 import { isBusyIndicator } from "./rows";
 import { isFullPath, markWorkspaceRpc, type addFolderRpc, type folderSuggestionsRpc } from "../shared/rpc";
 import type { RpcOutput } from "@getpaseo/plugin";
@@ -712,7 +712,7 @@ export function RemoveProjectDialog({
   const t = useT();
   const name = useProject(reference, (item) => ({ name: item.displayName }))?.name ?? reference.id;
   const kinds = useWorkspaces({
-    where: (item) => item.project.key === reference.key && !item.archivingAt,
+    where: (item) => projectKeyOf(item) === reference.key && !item.archivingAt,
     groupBy: (item) => item.kind,
   });
   const total = kinds.reduce((sum, group) => sum + group.items.length, 0);
